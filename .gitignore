@@ -1,0 +1,12 @@
+node_modules/
+
+# A crawl on disk. `--db crawl.db` writes the file, the two files WAL adds
+# beside it, and a directory of page bodies named after it.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.db.bodies/
+
+# Where README.md tells a reader to mount a volume for a crawl in Docker.
+out/

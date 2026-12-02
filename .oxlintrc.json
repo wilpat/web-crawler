@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc"],
+
+  // `pedantic` and `perf` are off on purpose, and not by accident.
+  // `no-await-in-loop` fights the design: the parse worker admits links one at
+  // a time so the outcomes keep the order the page wrote them.
+  // `max-lines-per-function` fights `node:test`, where one suite is one
+  // function. A rule that the code is right to break makes the whole run noise.
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+
+  "rules": {
+    // `first.key === first.key` compiles, and `tsc` says nothing about it. It
+    // would turn off the copy skip and no test would name the reason.
+    // See `ParseWorker.#isCopy`.
+    "no-self-compare": "error"
+  },
+
+  "env": { "builtin": true }
+}

@@ -1,0 +1,54 @@
+# Everything the queue on Redis needs, and nothing the default crawl needs.
+#
+# `npm start -- <url>` runs the crawler with no server at all. This file is for
+# `--queue redis`, and for the contract suite that holds the two queue adapters
+# to the same rules. See README.md.
+
+# The image, shared by the two crawler services below. It carries no
+# environment, because only one of the two wants Redis.
+x-crawler: &crawler
+  build: .
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      # Published, so a crawler on the host can join a crawl in the container.
+      #
+      # It binds to loopback only, and the host port is a variable. A reader
+      # who already runs Redis on 6379 sets REDIS_PORT and nothing collides.
+      # The port inside the network is always 6379, so the crawler service
+      # never reads this.
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 1s
+      timeout: 3s
+      retries: 20
+
+  # The default crawl. It starts no server.
+  #
+  # **This service must not depend on Redis, and must not set `REDIS_URL`.** A
+  # `--store sqlite` crawl needs no queue server, and a `depends_on` here
+  # starts one anyway. That crawl then dies on a host whose 6379 is already
+  # taken, for a container it never uses.
+  #
+  # `REDIS_URL` matters for a second reason. This service also runs the test
+  # suite, and the BullMQ contract suite skips itself only when that variable
+  # is unset. Setting it here points the suite at an address no container
+  # answers on. See README.md.
+  crawler:
+    <<: *crawler
+    # What `docker compose run --rm crawler <url>` replaces.
+    command: ['https://example.com/']
+
+  # The same image, for `--queue redis`. This one starts Redis and waits.
+  crawler-redis:
+    <<: *crawler
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        # The crawler waits for Redis to answer, not merely to start.
+        condition: service_healthy
+    command: ['https://example.com/', '--queue', 'redis']
